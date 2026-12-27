@@ -1,44 +1,44 @@
 [
   {
-    "ad": "Kariyer Kapisi",
-    "durum": "hata",
-    "kod": 403,
-    "sonTarama": "2026-12-27T14:56:44.372315"
+    "ad": "Kariyer Kapisi / Memurlar",
+    "durum": "ok",
+    "kod": 200,
+    "sonTarama": "2026-12-27T15:00:14.052343"
   },
   {
     "ad": "Kamu Ilanlari SBB",
-    "durum": "hata",
-    "kod": 403,
-    "sonTarama": "2026-12-27T14:56:45.407159"
-  },
-  {
-    "ad": "ISKUR Duyurular",
-    "durum": "hata",
-    "kod": 403,
-    "sonTarama": "2026-12-27T14:56:46.382992"
-  },
-  {
-    "ad": "CSB Yerel Yonetimler",
-    "durum": "hata",
-    "kod": 403,
-    "sonTarama": "2026-12-27T14:57:01.997082"
-  },
-  {
-    "ad": "ilan.gov.tr",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T14:57:02.916099"
+    "sonTarama": "2026-12-27T15:00:19.185073"
   },
   {
-    "ad": "Kamu Personel Alimi",
-    "durum": "hata",
-    "kod": 403,
-    "sonTarama": "2026-12-27T14:57:04.212442"
+    "ad": "ISKUR / Kamu Iscisi",
+    "durum": "ok",
+    "kod": 200,
+    "sonTarama": "2026-12-27T15:00:23.649677"
+  },
+  {
+    "ad": "Belediye ve Yerel Yonetim",
+    "durum": "ok",
+    "kod": 200,
+    "sonTarama": "2026-12-27T15:00:28.551848"
+  },
+  {
+    "ad": "Universite Alimlari",
+    "durum": "ok",
+    "kod": 200,
+    "sonTarama": "2026-12-27T15:00:32.387188"
+  },
+  {
+    "ad": "Elektrik Tekniker Alimi",
+    "durum": "ok",
+    "kod": 200,
+    "sonTarama": "2026-12-27T15:00:36.952225"
   },
   {
     "ad": "Isin Olsa",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T14:57:04.314372"
+    "sonTarama": "2026-12-27T15:00:41.763603"
   }
 ]
