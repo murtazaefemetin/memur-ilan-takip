@@ -17,7 +17,6 @@ def resmi_gazete_url(offset=0):
     d = datetime.now() - timedelta(days=offset)
     return f"https://www.resmigazete.gov.tr/eskiler/{d.year}/{d.month}/{d.year}{d.month:02d}{d.day:02d}.htm"
 
-# Sadece RESMI ilan portallari ve kurum sayfalari
 KAYNAKLAR = [
     ("ilan.gov.tr", "https://www.ilan.gov.tr/ilan/kategori/2/resmi-ilanlar", "ilan.gov.tr"),
     ("Resmi Gazete (Bugun)", resmi_gazete_url(0), "resmigazete.gov.tr"),
@@ -31,7 +30,6 @@ KAYNAKLAR = [
     ("Sahil Guvenlik", "https://www.sg.gov.tr/", "sg.gov.tr"),
 ]
 
-# Haber/gazete/alakasiz ve ilan olmayan resmi belgeler
 YASAKLI = [
     "gazetesi", "gazete", "millet", "kalem", "haber", "manşet", "son dakika",
     "volkswagen", "otomobil", "araba", "ikinci el", "elektrikli araç", "test sürüşü",
@@ -39,7 +37,7 @@ YASAKLI = [
     "teklif", "meclis", "tayin hakkı", "var mı", "emekli", "zam", "vergi",
     "indirim", "kampanya", "fiyat", "model", "şarj",
     "sınav soruları", "soruları", "soru kitapçığı", "cevap anahtarı",
-    "sonuç", "sonuçları", "form", "formu", "bildirim formu", "toplu personel bildirim",
+    "sonuç", "sonuçları", "formu", "bildirim formu", "toplu personel bildirim",
     "atama listesi", "yerleştirme sonuçları"
 ]
 
@@ -48,7 +46,7 @@ ILAN_KELIMELERI = [
     "personel", "memur", "sözleşmeli", "tekniker", "teknisyen",
     "kadro", "kontenjan", "başvuru", "ilan", "kamu", "bakanlığı",
     "belediye", "üniversite", "işkur", "kpss", "atama",
-    "yerleştirme", "mühendis", "işçi", "duyuru", "temini", "istihdam"
+    "yerleştirme", "mühendis", "işçi", "duyuru", "temini", "istihdam", "kılavuz"
 ]
 
 def yukle(dosya, varsayilan):
@@ -95,23 +93,20 @@ def translate_url(u):
     return f"https://{host}{p.path or '/'}?_x_tr_sl=tr&_x_tr_tl=en&_x_tr_hl=tr{q}"
 
 def icerik_al(url):
-    # 1) Dogrudan
     try:
         r = requests.get(url, headers=HEADERS, timeout=15)
         if r.status_code == 200 and len(r.text) > 300:
             return r.text, 200
     except Exception:
         pass
-    # 2) Ucretsiz kopruler (CORS / vekil)
     koprular = [
         "https://api.allorigins.win/raw?url=" + quote(url, safe=""),
-        "https://corsproxy.io/?" + quote(url, safe=""),
         translate_url(url),
         "https://r.jina.ai/" + url,
     ]
     for k in koprular:
         try:
-            r2 = requests.get(k, headers=HEADERS, timeout=25)
+            r2 = requests.get(k, headers=HEADERS, timeout=20)
             if r2.status_code == 200 and len(r2.text) > 300:
                 return r2.text, 200
         except Exception:
@@ -140,7 +135,6 @@ def uygun_mu(baslik, link):
         return False
     if not any(k in m for k in ILAN_KELIMELERI):
         return False
-    # En az bir alim/basvuru eylemi olmali
     eylem = any(e in m for e in ["alım", "alacak", "alınacak", "alınacaktır", "başvuru", "kontenjan", "kadro", "temini", "istihdam"])
     if not eylem:
         return False
@@ -150,15 +144,17 @@ def uygun_mu(baslik, link):
 
 def main():
     mevcut = yukle(ILANLAR_DOSYA, [])
-    # Eski haber ve ilan olmayan kayitlari temizle
     ilanlar = []
-    gorulen = set()
+    gorulen_id = set()
+    gorulen_link = set()
     for i in mevcut:
         b = i.get("baslik", "")
         l = i.get("link", "")
         if resmi_linki_mi(l) and uygun_mu(b, l):
-            ilanlar.append(i)
-            gorulen.add(i["id"])
+            if i["id"] not in gorulen_id and l not in gorulen_link:
+                ilanlar.append(i)
+                gorulen_id.add(i["id"])
+                gorulen_link.add(l)
 
     durumlar = []
     yeni = 0
@@ -177,21 +173,28 @@ def main():
             for a in soup.find_all("a", href=True):
                 baslik = temiz_metin(a.get_text(" "))
                 href = a["href"].strip()
-                if len(baslik) < 18:
-                    continue
                 if href.startswith("/"):
                     href = url.rstrip("/") + href
                 elif not href.startswith("http"):
                     continue
                 if not resmi_linki_mi(href):
                     continue
+
+                # PDF linklerinde baslik kisa olabilir; link adindan turet
+                if len(baslik) < 18:
+                    if href.lower().endswith(".pdf"):
+                        baslik = f"{ad} Resmi Ilan Belgesi (PDF)"
+                    else:
+                        continue
+
                 if not uygun_mu(baslik, href):
                     continue
 
-                ilan_id = hashlib.md5((baslik + href).encode("utf-8")).hexdigest()
-                if ilan_id in gorulen:
+                ilan_id = hashlib.md5(href.encode("utf-8")).hexdigest()
+                if ilan_id in gorulen_id or href in gorulen_link:
                     continue
-                gorulen.add(ilan_id)
+                gorulen_id.add(ilan_id)
+                gorulen_link.add(href)
                 yeni += 1
                 bulunan += 1
 
@@ -211,16 +214,13 @@ def main():
                 ilanlar.insert(0, ilan)
                 ntfy_gonder(f"Resmi Ilan: {ad}", f"{baslik[:120]}\n{href}")
 
-            print(f"{ad}: {bulunan} uygun resmi ilan")
-
         except Exception as e:
             durumlar.append({"ad": ad, "durum": "hata", "kod": str(e), "sonTarama": datetime.now().isoformat()})
 
-    kaydet(GORULEN_DOSYA, list(gorulen))
+    kaydet(GORULEN_DOSYA, list(gorulen_id))
     kaydet(ILANLAR_DOSYA, ilanlar[:120])
     kaydet(DURUM_DOSYA, durumlar)
 
-    # Sadece yeni ilan varsa bildirim gonder (gereksiz bildirim yok)
     if yeni > 0:
         ntfy_gonder("KamuEsle Robot", f"Resmi ilan taramasi bitti. Yeni uygun ilan: {yeni}.")
 
