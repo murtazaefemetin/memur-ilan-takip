@@ -1,4 +1,4 @@
-import os, json, requests, feedparser, hashlib
+import os, json, requests, feedparser, hashlib, re, html
 from datetime import datetime
 
 NTFY_KONU = os.environ.get("NTFY_KONU", "").strip()
@@ -19,10 +19,9 @@ KAYNAKLAR = [
 
 YASAKLI = [
     "volkswagen", "otomobil", "araba", "ikinci el", "elektrikli araç", "test sürüşü",
-    "burç", "hava durumu", "maç", "film", "dizi",
-    "bordro", "maaş", "net 65", "ek gösterge", "teklif", "meclis",
-    "tayin hakkı", "var mı", "emekli", "zam", "vergi", "indirim",
-    "kampanya", "fiyat", "model", "şarj"
+    "burç", "hava durumu", "maç", "film", "dizi", "bordro", "maaş", "ek gösterge",
+    "teklif", "meclis", "tayin hakkı", "var mı", "emekli", "zam", "vergi",
+    "indirim", "kampanya", "fiyat", "model", "şarj", "haberleri", "son dakika"
 ]
 
 ILAN_KELIMELERI = [
@@ -53,6 +52,23 @@ def ntfy_gonder(baslik, mesaj):
     except Exception as e:
         print("ntfy hata:", e)
 
+def temiz_metin(s):
+    if not s:
+        return ""
+    s = re.sub(r"<[^>]+>", " ", s)
+    s = html.unescape(s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+def temiz_baslik(b):
+    b = temiz_metin(b)
+    for ayrac in [" - ", " – ", " — "]:
+        if ayrac in b:
+            parca = b.rsplit(ayrac, 1)
+            if len(parca[1]) <= 25:
+                b = parca[0]
+    return b.lstrip("#").strip()
+
 def birim_bul(metin):
     m = metin.lower()
     if "işkur" in m or "iskur" in m or "4/c" in m or "sürekli işçi" in m:
@@ -65,7 +81,7 @@ def birim_bul(metin):
         return "Askeri ve Güvenlik"
     if "sağlık" in m or "hastane" in m or "hemşire" in m or "tabip" in m:
         return "Sağlık Kuruluşları"
-    if "kit" in m or "tcdd" in m or "botaş" in m or "tubitak" in m or "eüaş" in m or "ttk" in m:
+    if "kit" in m or "tcdd" in m or "botaş" in m or "tubitak" in m or "eüaş" in m or "ttk" in m or "dhmı" in m:
         return "KİT ve Bağlı Ortaklıklar"
     return "Bakanlık ve Kamu Kurumları"
 
@@ -75,25 +91,23 @@ def uygun_mu(metin):
         return False
     if not any(k in m for k in ILAN_KELIMELERI):
         return False
-    # En az bir alım/başvuru eylemi olmalı
     eylem = any(e in m for e in ["alım", "alacak", "alınacak", "başvuru", "kontenjan", "ilanı", "atama", "yerleştirme"])
     if not eylem:
         return False
-    return any(p in m for p in ["elektrik", "tekniker", "teknisyen", "memur", "personel", "kamu", "belediye", "üniversite", "bakanlığı", "işkur", "kpss", "işçi"])
-
-def temiz_baslik(b):
-    # Google Haber sonundaki " - Kaynak" ekini temizle
-    if " - " in b:
-        parcalar = b.rsplit(" - ", 1)
-        if len(parcalar[1]) < 30:
-            return parcalar[0].strip()
-    return b.strip()
+    return any(p in m for p in ["elektrik", "tekniker", "teknisyen", "memur", "personel", "kamu", "belediye", "üniversite", "bakanlığı", "işkur", "kpss", "işçi", "mühendis"])
 
 def main():
     gorulen = set(yukle(GORULEN_DOSYA, []))
     mevcut = yukle(ILANLAR_DOSYA, [])
-    # Eski ilanlar icindeki haber/alakasiz kayitlari otomatik temizle
-    ilanlar = [i for i in mevcut if uygun_mu((i.get("baslik","") + " " + i.get("ozet","")))]
+    ilanlar = []
+    for i in mevcut:
+        b = temiz_baslik(i.get("baslik", ""))
+        o = temiz_metin(i.get("ozet", ""))
+        if uygun_mu(b + " " + o):
+            i["baslik"] = b
+            i["ozet"] = o[:250]
+            ilanlar.append(i)
+
     durumlar = []
     yeni = 0
 
@@ -108,7 +122,7 @@ def main():
             for g in feed.entries[:25]:
                 baslik = temiz_baslik(g.get("title", ""))
                 link = g.get("link", "")
-                ozet = g.get("summary", "")
+                ozet = temiz_metin(g.get("summary", ""))
                 birlesik = baslik + " " + ozet
                 if not uygun_mu(birlesik):
                     continue
@@ -124,7 +138,7 @@ def main():
                     "birim": birim_bul(birlesik),
                     "kaynak": ad,
                     "link": link,
-                    "ozet": ozet[:300],
+                    "ozet": ozet[:250],
                     "tarih": datetime.now().isoformat()
                 }
                 ilanlar.insert(0, ilan)
@@ -133,7 +147,7 @@ def main():
             durumlar.append({"ad": ad, "durum": "hata", "kod": str(e), "sonTarama": datetime.now().isoformat()})
 
     kaydet(GORULEN_DOSYA, list(gorulen))
-    kaydet(ILANLAR_DOSYA, ilanlar[:200])
+    kaydet(ILANLAR_DOSYA, ilanlar[:120])
     kaydet(DURUM_DOSYA, durumlar)
     ntfy_gonder("KamuEsle Robot", f"Tarama tamamlandi. Yeni uygun ilan: {yeni}. Sistem aktif.")
 
