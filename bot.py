@@ -8,7 +8,6 @@ DURUM_DOSYA = "durum.json"
 
 HEADERS = {"User-Agent": "Mozilla/5.0"}
 
-# Google Haber RSS sorgulari (GitHub Actions'tan engellenmeden calisir)
 KAYNAKLAR = [
     ("Kariyer Kapisi / Memurlar", "https://news.google.com/rss/search?q=site:memurlar.net+(memur+al%C4%B1m%C4%B1+OR+personel+al%C4%B1m%C4%B1+OR+kamu+al%C4%B1m%C4%B1)&hl=tr&gl=TR&ceid=TR:tr"),
     ("Kamu Ilanlari SBB", "https://news.google.com/rss/search?q=(kamu+ilanlar%C4%B1+OR+kamuilan.sbb.gov.tr+OR+memur+al%C4%B1m%C4%B1)+KPSS&hl=tr&gl=TR&ceid=TR:tr"),
@@ -16,15 +15,21 @@ KAYNAKLAR = [
     ("Belediye ve Yerel Yonetim", "https://news.google.com/rss/search?q=(belediye+personel+al%C4%B1m%C4%B1+OR+zab%C4%B1ta+al%C4%B1m%C4%B1+OR+itfaiye+al%C4%B1m%C4%B1)&hl=tr&gl=TR&ceid=TR:tr"),
     ("Universite Alimlari", "https://news.google.com/rss/search?q=(%C3%BCniversite+personel+al%C4%B1m%C4%B1+OR+rekt%C3%B6rl%C3%BCk+personel+al%C4%B1m%C4%B1)&hl=tr&gl=TR&ceid=TR:tr"),
     ("Elektrik Tekniker Alimi", "https://news.google.com/rss/search?q=(%22elektrik+teknikeri%22+OR+%22elektrik+teknisyeni%22+OR+elektrik+al%C4%B1m%C4%B1)+personel&hl=tr&gl=TR&ceid=TR:tr"),
-    ("Isin Olsa", "https://www.isinolsa.com/rss/"),
 ]
 
-YASAKLI = ["volkswagen", "otomobil", "araba", "ikinci el", "elektrikli araç", "test sürüşü", "burç", "hava durumu", "maç sonucu"]
+YASAKLI = [
+    "volkswagen", "otomobil", "araba", "ikinci el", "elektrikli araç", "test sürüşü",
+    "burç", "hava durumu", "maç", "film", "dizi",
+    "bordro", "maaş", "net 65", "ek gösterge", "teklif", "meclis",
+    "tayin hakkı", "var mı", "emekli", "zam", "vergi", "indirim",
+    "kampanya", "fiyat", "model", "şarj"
+]
 
 ILAN_KELIMELERI = [
-    "alım", "alimi", "alımı", "personel", "memur", "sözleşmeli", "tekniker",
-    "teknisyen", "kadro", "başvuru", "ilan", "kamu", "bakanlığı", "belediye",
-    "üniversite", "işkur", "kpss", "atama", "yerleştirme", "mühendis", "işçi"
+    "alım", "alimi", "alımı", "alacak", "alınacak", "personel", "memur",
+    "sözleşmeli", "tekniker", "teknisyen", "kadro", "kontenjan", "başvuru",
+    "ilan", "kamu", "bakanlığı", "belediye", "üniversite", "işkur", "kpss",
+    "atama", "yerleştirme", "mühendis", "işçi"
 ]
 
 def yukle(dosya, varsayilan):
@@ -58,9 +63,9 @@ def birim_bul(metin):
         return "Üniversiteler"
     if "msb" in m or "jandarma" in m or "sahil güvenlik" in m or "emniyet" in m or "askeri" in m or "subay" in m or "astsubay" in m:
         return "Askeri ve Güvenlik"
-    if "sağlık" in m or "hastane" in m or "hemşire" in m:
+    if "sağlık" in m or "hastane" in m or "hemşire" in m or "tabip" in m:
         return "Sağlık Kuruluşları"
-    if "kit" in m or "tcdd" in m or "botaş" in m or "tubitak" in m:
+    if "kit" in m or "tcdd" in m or "botaş" in m or "tubitak" in m or "eüaş" in m or "ttk" in m:
         return "KİT ve Bağlı Ortaklıklar"
     return "Bakanlık ve Kamu Kurumları"
 
@@ -70,11 +75,25 @@ def uygun_mu(metin):
         return False
     if not any(k in m for k in ILAN_KELIMELERI):
         return False
+    # En az bir alım/başvuru eylemi olmalı
+    eylem = any(e in m for e in ["alım", "alacak", "alınacak", "başvuru", "kontenjan", "ilanı", "atama", "yerleştirme"])
+    if not eylem:
+        return False
     return any(p in m for p in ["elektrik", "tekniker", "teknisyen", "memur", "personel", "kamu", "belediye", "üniversite", "bakanlığı", "işkur", "kpss", "işçi"])
+
+def temiz_baslik(b):
+    # Google Haber sonundaki " - Kaynak" ekini temizle
+    if " - " in b:
+        parcalar = b.rsplit(" - ", 1)
+        if len(parcalar[1]) < 30:
+            return parcalar[0].strip()
+    return b.strip()
 
 def main():
     gorulen = set(yukle(GORULEN_DOSYA, []))
-    ilanlar = yukle(ILANLAR_DOSYA, [])
+    mevcut = yukle(ILANLAR_DOSYA, [])
+    # Eski ilanlar icindeki haber/alakasiz kayitlari otomatik temizle
+    ilanlar = [i for i in mevcut if uygun_mu((i.get("baslik","") + " " + i.get("ozet","")))]
     durumlar = []
     yeni = 0
 
@@ -86,8 +105,8 @@ def main():
                 continue
             feed = feedparser.parse(r.content)
             durumlar.append({"ad": ad, "durum": "ok", "kod": 200, "sonTarama": datetime.now().isoformat()})
-            for g in feed.entries[:20]:
-                baslik = g.get("title", "")
+            for g in feed.entries[:25]:
+                baslik = temiz_baslik(g.get("title", ""))
                 link = g.get("link", "")
                 ozet = g.get("summary", "")
                 birlesik = baslik + " " + ozet
