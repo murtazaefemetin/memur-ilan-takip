@@ -3,60 +3,60 @@
     "ad": "ilan.gov.tr",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:13:17.762209"
+    "sonTarama": "2026-12-27T16:19:52.086092"
   },
   {
     "ad": "Resmi Gazete (Bugun)",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:13:19.099972"
+    "sonTarama": "2026-12-27T16:19:53.322081"
   },
   {
     "ad": "Resmi Gazete (Dun)",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:13:20.234984"
+    "sonTarama": "2026-12-27T16:19:54.708318"
   },
   {
-    "ad": "Kariyer Kapisi",
+    "ad": "ISKUR Duyurular",
     "durum": "hata",
     "kod": 403,
-    "sonTarama": "2026-12-27T16:13:41.358047"
-  },
-  {
-    "ad": "Kamu Ilanlari SBB",
-    "durum": "hata",
-    "kod": 403,
-    "sonTarama": "2026-12-27T16:14:03.182980"
-  },
-  {
-    "ad": "ISKUR",
-    "durum": "ok",
-    "kod": 200,
-    "sonTarama": "2026-12-27T16:14:04.505302"
-  },
-  {
-    "ad": "CSB Yerel Yonetimler",
-    "durum": "hata",
-    "kod": 403,
-    "sonTarama": "2026-12-27T16:14:47.519172"
+    "sonTarama": "2026-12-27T16:19:55.937389"
   },
   {
     "ad": "MSB Personel Temin",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:14:48.434259"
-  },
-  {
-    "ad": "Jandarma Personel Temin",
-    "durum": "hata",
-    "kod": 403,
-    "sonTarama": "2026-12-27T16:15:38.153760"
+    "sonTarama": "2026-12-27T16:19:57.863666"
   },
   {
     "ad": "Sahil Guvenlik",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:15:39.769306"
+    "sonTarama": "2026-12-27T16:19:58.964334"
+  },
+  {
+    "ad": "Kariyer Kapisi",
+    "durum": "hata",
+    "kod": 403,
+    "sonTarama": "2026-12-27T16:19:59.840862"
+  },
+  {
+    "ad": "Kamu Ilanlari SBB",
+    "durum": "hata",
+    "kod": 403,
+    "sonTarama": "2026-12-27T16:20:01.228518"
+  },
+  {
+    "ad": "CSB Yerel Yonetimler",
+    "durum": "hata",
+    "kod": 403,
+    "sonTarama": "2026-12-27T16:20:17.030811"
+  },
+  {
+    "ad": "Jandarma Personel Temin",
+    "durum": "hata",
+    "kod": 403,
+    "sonTarama": "2026-12-27T16:20:33.146896"
   }
 ]
