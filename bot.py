@@ -1,6 +1,5 @@
 import os, json, requests, hashlib, re, html
 from datetime import datetime, timedelta
-from bs4 import BeautifulSoup
 from urllib.parse import quote, urlparse
 
 NTFY_KONU = os.environ.get("NTFY_KONU", "").strip()
@@ -13,32 +12,31 @@ HEADERS = {
     "Accept-Language": "tr-TR,tr;q=0.9"
 }
 
-def resmi_gazete_url(offset=0):
+def rg_url(offset=0):
     d = datetime.now() - timedelta(days=offset)
     return f"https://www.resmigazete.gov.tr/eskiler/{d.year}/{d.month}/{d.year}{d.month:02d}{d.day:02d}.htm"
 
 KAYNAKLAR = [
-    ("ilan.gov.tr", "https://www.ilan.gov.tr/ilan/kategori/2/resmi-ilanlar", "ilan.gov.tr"),
-    ("Resmi Gazete (Bugun)", resmi_gazete_url(0), "resmigazete.gov.tr"),
-    ("Resmi Gazete (Dun)", resmi_gazete_url(1), "resmigazete.gov.tr"),
-    ("Kariyer Kapisi", "https://kariyerkapisi.cbiko.gov.tr/", "kariyerkapisi.cbiko.gov.tr"),
-    ("Kamu Ilanlari SBB", "https://kamuilan.sbb.gov.tr/", "kamuilan.sbb.gov.tr"),
-    ("ISKUR", "https://esube.iskur.gov.tr/", "iskur.gov.tr"),
-    ("CSB Yerel Yonetimler", "https://yerelyonetimler.csb.gov.tr/duyurular", "yerelyonetimler.csb.gov.tr"),
-    ("MSB Personel Temin", "https://personeltemin.msb.gov.tr/", "msb.gov.tr"),
-    ("Jandarma Personel Temin", "https://personeltemin.jandarma.gov.tr/", "jandarma.gov.tr"),
-    ("Sahil Guvenlik", "https://www.sg.gov.tr/", "sg.gov.tr"),
+    ("ilan.gov.tr", "https://www.ilan.gov.tr/ilan/kategori/2/resmi-ilanlar", "ilan.gov.tr", True),
+    ("Resmi Gazete (Bugun)", rg_url(0), "resmigazete.gov.tr", False),
+    ("Resmi Gazete (Dun)", rg_url(1), "resmigazete.gov.tr", False),
+    ("ISKUR Duyurular", "https://www.iskur.gov.tr/is-arayan/isarayan-duyurulari/", "iskur.gov.tr", True),
+    ("MSB Personel Temin", "https://personeltemin.msb.gov.tr/", "msb.gov.tr", True),
+    ("Sahil Guvenlik", "https://www.sg.gov.tr/", "sg.gov.tr", False),
+    ("Kariyer Kapisi", "https://kariyerkapisi.cbiko.gov.tr/", "kariyerkapisi.cbiko.gov.tr", False),
+    ("Kamu Ilanlari SBB", "https://kamuilan.sbb.gov.tr/", "kamuilan.sbb.gov.tr", False),
+    ("CSB Yerel Yonetimler", "https://yerelyonetimler.csb.gov.tr/duyurular", "yerelyonetimler.csb.gov.tr", False),
+    ("Jandarma Personel Temin", "https://personeltemin.jandarma.gov.tr/", "jandarma.gov.tr", False),
 ]
 
 YASAKLI = [
     "gazetesi", "gazete", "millet", "kalem", "haber", "manşet", "son dakika",
     "volkswagen", "otomobil", "araba", "ikinci el", "elektrikli araç", "test sürüşü",
     "burç", "hava durumu", "maç", "film", "dizi", "bordro", "maaş", "ek gösterge",
-    "teklif", "meclis", "tayin hakkı", "var mı", "emekli", "zam", "vergi",
+    "teklif", "meclis", "tayin hakkı", "emekli", "zam", "vergi",
     "indirim", "kampanya", "fiyat", "model", "şarj",
-    "sınav soruları", "soruları", "soru kitapçığı", "cevap anahtarı",
-    "sonuç", "sonuçları", "formu", "bildirim formu", "toplu personel bildirim",
-    "atama listesi", "yerleştirme sonuçları"
+    "sınav soruları", "soru kitapçığı", "cevap anahtarı",
+    "sonuçları", "bildirim formu", "toplu personel bildirim", "atama listesi"
 ]
 
 ILAN_KELIMELERI = [
@@ -86,31 +84,32 @@ def resmi_linki_mi(link):
         return False
     return (".gov.tr" in l) or (".edu.tr" in l) or ("kariyerkapisi" in l) or ("iskur" in l)
 
-def translate_url(u):
-    p = urlparse(u)
-    host = p.netloc.replace(".", "-") + ".translate.goog"
-    q = ("&" + p.query) if p.query else ""
-    return f"https://{host}{p.path or '/'}?_x_tr_sl=tr&_x_tr_tl=en&_x_tr_hl=tr{q}"
+def icerik_al(url, js_once=False):
+    def jina(u):
+        try:
+            r = requests.get("https://r.jina.ai/" + u, headers=HEADERS, timeout=25)
+            if r.status_code == 200 and len(r.text) > 200:
+                return r.text, 200
+        except Exception:
+            pass
+        return "", 403
 
-def icerik_al(url):
+    if js_once:
+        txt, kod = jina(url)
+        if kod == 200:
+            return txt, 200
+
     try:
         r = requests.get(url, headers=HEADERS, timeout=15)
         if r.status_code == 200 and len(r.text) > 300:
             return r.text, 200
     except Exception:
         pass
-    koprular = [
-        "https://api.allorigins.win/raw?url=" + quote(url, safe=""),
-        translate_url(url),
-        "https://r.jina.ai/" + url,
-    ]
-    for k in koprular:
-        try:
-            r2 = requests.get(k, headers=HEADERS, timeout=20)
-            if r2.status_code == 200 and len(r2.text) > 300:
-                return r2.text, 200
-        except Exception:
-            continue
+
+    txt, kod = jina(url)
+    if kod == 200:
+        return txt, 200
+
     return "", 403
 
 def birim_bul(metin):
@@ -135,69 +134,77 @@ def uygun_mu(baslik, link):
         return False
     if not any(k in m for k in ILAN_KELIMELERI):
         return False
-    eylem = any(e in m for e in ["alım", "alacak", "alınacak", "alınacaktır", "başvuru", "kontenjan", "kadro", "temini", "istihdam"])
+    eylem = any(e in m for e in ["alım", "alacak", "alınacak", "alınacaktır", "başvuru", "kontenjan", "kadro", "temini", "istihdam", "kılavuz"])
     if not eylem:
         return False
-    if not resmi_linki_mi(link):
-        return False
-    return True
+    return resmi_linki_mi(link)
+
+def linkleri_cikar(icerik, base_url):
+    sonuc = []
+    # Markdown linkleri (r.jina.ai çıktısı)
+    for m in re.finditer(r"\[([^\]]{5,200})\]\((https?://[^\s\)]+)\)", icerik):
+        baslik = temiz_metin(m.group(1))
+        href = m.group(2).strip()
+        if resmi_linki_mi(href):
+            sonuc.append((baslik, href))
+    # HTML linkleri
+    for m in re.finditer(r'<a[^>]+href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', icerik, re.I | re.S):
+        href = m.group(1).strip()
+        baslik = temiz_metin(m.group(2))
+        if href.startswith("/"):
+            href = base_url.rstrip("/") + href
+        elif not href.startswith("http"):
+            continue
+        if resmi_linki_mi(href):
+            sonuc.append((baslik, href))
+    return sonuc
 
 def main():
     mevcut = yukle(ILANLAR_DOSYA, [])
-    ilanlar = []
-    gorulen_id = set()
-    gorulen_link = set()
+    ilanlar, gorulen_link = [], set()
     for i in mevcut:
-        b = i.get("baslik", "")
         l = i.get("link", "")
-        if resmi_linki_mi(l) and uygun_mu(b, l):
-            if i["id"] not in gorulen_id and l not in gorulen_link:
-                ilanlar.append(i)
-                gorulen_id.add(i["id"])
-                gorulen_link.add(l)
+        if resmi_linki_mi(l) and uygun_mu(i.get("baslik", ""), l) and l not in gorulen_link:
+            ilanlar.append(i)
+            gorulen_link.add(l)
 
-    durumlar = []
-    yeni = 0
+    durumlar, yeni = [], 0
 
-    for ad, url, alan_adi in KAYNAKLAR:
+    for ad, url, alan_adi, js_once in KAYNAKLAR:
         try:
-            icerik, kod = icerik_al(url)
+            icerik, kod = icerik_al(url, js_once)
             if kod != 200 or not icerik:
                 durumlar.append({"ad": ad, "durum": "hata", "kod": kod, "sonTarama": datetime.now().isoformat()})
                 continue
 
-            soup = BeautifulSoup(icerik, "html.parser")
             durumlar.append({"ad": ad, "durum": "ok", "kod": 200, "sonTarama": datetime.now().isoformat()})
             bulunan = 0
+            adaylar = linkleri_cikar(icerik, url)
 
-            for a in soup.find_all("a", href=True):
-                baslik = temiz_metin(a.get_text(" "))
-                href = a["href"].strip()
-                if href.startswith("/"):
-                    href = url.rstrip("/") + href
-                elif not href.startswith("http"):
-                    continue
-                if not resmi_linki_mi(href):
-                    continue
+            # Resmî Gazete günlük sayfasındaki alt ilan sayfalarını da tara
+            if "resmigazete.gov.tr" in alan_adi:
+                alt_linkler = [h for b, h in adaylar if "eskiler" in h and (h.endswith(".htm") or h.endswith(".pdf"))][:6]
+                for alt in alt_linkler:
+                    alt_icerik, alt_kod = icerik_al(alt, False)
+                    if alt_kod == 200 and alt_icerik:
+                        adaylar.extend(linkleri_cikar(alt_icerik, alt))
 
-                # PDF linklerinde baslik kisa olabilir; link adindan turet
+            for baslik, href in adaylar:
+                if href in gorulen_link:
+                    continue
+                # PDF veya kısa başlıklı resmi ilan linklerini kabul et
                 if len(baslik) < 18:
-                    if href.lower().endswith(".pdf"):
-                        baslik = f"{ad} Resmi Ilan Belgesi (PDF)"
+                    if href.lower().endswith(".pdf") or "ilan" in href.lower():
+                        baslik = f"{ad} Resmi Ilan Belgesi"
                     else:
                         continue
-
                 if not uygun_mu(baslik, href):
                     continue
 
-                ilan_id = hashlib.md5(href.encode("utf-8")).hexdigest()
-                if ilan_id in gorulen_id or href in gorulen_link:
-                    continue
-                gorulen_id.add(ilan_id)
                 gorulen_link.add(href)
                 yeni += 1
                 bulunan += 1
-
+                ilan_id = hashlib.md5(href.encode("utf-8")).hexdigest()
                 pdf = href if href.lower().endswith(".pdf") else ""
                 ilan = {
                     "id": ilan_id,
@@ -214,10 +221,12 @@ def main():
                 ilanlar.insert(0, ilan)
                 ntfy_gonder(f"Resmi Ilan: {ad}", f"{baslik[:120]}\n{href}")
 
+            print(f"{ad}: {bulunan} uygun resmi ilan")
+
         except Exception as e:
             durumlar.append({"ad": ad, "durum": "hata", "kod": str(e), "sonTarama": datetime.now().isoformat()})
 
-    kaydet(GORULEN_DOSYA, list(gorulen_id))
+    kaydet(GORULEN_DOSYA, list(gorulen_link))
     kaydet(ILANLAR_DOSYA, ilanlar[:120])
     kaydet(DURUM_DOSYA, durumlar)
 
