@@ -55,8 +55,8 @@ def ntfy_gonder(baslik, mesaj):
 def temiz_metin(s):
     if not s:
         return ""
-    s = re.sub(r"<[^>]+>", " ", s)
-    s = html.unescape(s)
+    s = html.unescape(s)              # &lt;a href...&gt; -> <a href...>
+    s = re.sub(r"<[^>]+>", " ", s)    # HTML etiketlerini sil
     s = re.sub(r"\s+", " ", s).strip()
     return s
 
