@@ -1,34 +1,45 @@
-import os, json, requests, feedparser, hashlib, re, html
+import os, json, requests, hashlib, re, html
 from datetime import datetime
+from bs4 import BeautifulSoup
+from urllib.parse import quote
 
 NTFY_KONU = os.environ.get("NTFY_KONU", "").strip()
 GORULEN_DOSYA = "gorulenler.json"
 ILANLAR_DOSYA = "ilanlar.json"
 DURUM_DOSYA = "durum.json"
 
-HEADERS = {"User-Agent": "Mozilla/5.0"}
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "Accept-Language": "tr-TR,tr;q=0.9"
+}
 
+# Sadece RESMI ilan portallari ve kurum sayfalari
 KAYNAKLAR = [
-    ("Kariyer Kapisi / Memurlar", "https://news.google.com/rss/search?q=site:memurlar.net+(memur+al%C4%B1m%C4%B1+OR+personel+al%C4%B1m%C4%B1+OR+kamu+al%C4%B1m%C4%B1)&hl=tr&gl=TR&ceid=TR:tr"),
-    ("Kamu Ilanlari SBB", "https://news.google.com/rss/search?q=(kamu+ilanlar%C4%B1+OR+kamuilan.sbb.gov.tr+OR+memur+al%C4%B1m%C4%B1)+KPSS&hl=tr&gl=TR&ceid=TR:tr"),
-    ("ISKUR / Kamu Iscisi", "https://news.google.com/rss/search?q=(iskur+al%C4%B1m%C4%B1+OR+s%C3%BCrekli+i%C5%9F%C3%A7i+al%C4%B1m%C4%B1+OR+4%2FC+al%C4%B1m)&hl=tr&gl=TR&ceid=TR:tr"),
-    ("Belediye ve Yerel Yonetim", "https://news.google.com/rss/search?q=(belediye+personel+al%C4%B1m%C4%B1+OR+zab%C4%B1ta+al%C4%B1m%C4%B1+OR+itfaiye+al%C4%B1m%C4%B1)&hl=tr&gl=TR&ceid=TR:tr"),
-    ("Universite Alimlari", "https://news.google.com/rss/search?q=(%C3%BCniversite+personel+al%C4%B1m%C4%B1+OR+rekt%C3%B6rl%C3%BCk+personel+al%C4%B1m%C4%B1)&hl=tr&gl=TR&ceid=TR:tr"),
-    ("Elektrik Tekniker Alimi", "https://news.google.com/rss/search?q=(%22elektrik+teknikeri%22+OR+%22elektrik+teknisyeni%22+OR+elektrik+al%C4%B1m%C4%B1)+personel&hl=tr&gl=TR&ceid=TR:tr"),
+    ("ilan.gov.tr", "https://www.ilan.gov.tr/", "ilan.gov.tr"),
+    ("Resmi Gazete", "https://www.resmigazete.gov.tr/", "resmigazete.gov.tr"),
+    ("Kariyer Kapisi", "https://kariyerkapisi.cbiko.gov.tr/", "kariyerkapisi.cbiko.gov.tr"),
+    ("Kamu Ilanlari SBB", "https://kamuilan.sbb.gov.tr/", "kamuilan.sbb.gov.tr"),
+    ("ISKUR", "https://esube.iskur.gov.tr/", "iskur.gov.tr"),
+    ("CSB Yerel Yonetimler", "https://yerelyonetimler.csb.gov.tr/duyurular", "yerelyonetimler.csb.gov.tr"),
+    ("MSB Personel Temin", "https://personeltemin.msb.gov.tr/", "msb.gov.tr"),
+    ("Jandarma Personel Temin", "https://personeltemin.jandarma.gov.tr/", "jandarma.gov.tr"),
+    ("Sahil Guvenlik", "https://www.sg.gov.tr/", "sg.gov.tr"),
 ]
 
+# Haber/gazete/alakasiz kelimeler kesinlikle yasak
 YASAKLI = [
+    "gazetesi", "gazete", "millet", "kalem", "haber", "manşet", "son dakika",
     "volkswagen", "otomobil", "araba", "ikinci el", "elektrikli araç", "test sürüşü",
     "burç", "hava durumu", "maç", "film", "dizi", "bordro", "maaş", "ek gösterge",
     "teklif", "meclis", "tayin hakkı", "var mı", "emekli", "zam", "vergi",
-    "indirim", "kampanya", "fiyat", "model", "şarj", "haberleri", "son dakika"
+    "indirim", "kampanya", "fiyat", "model", "şarj"
 ]
 
 ILAN_KELIMELERI = [
     "alım", "alimi", "alımı", "alacak", "alınacak", "personel", "memur",
     "sözleşmeli", "tekniker", "teknisyen", "kadro", "kontenjan", "başvuru",
     "ilan", "kamu", "bakanlığı", "belediye", "üniversite", "işkur", "kpss",
-    "atama", "yerleştirme", "mühendis", "işçi"
+    "atama", "yerleştirme", "mühendis", "işçi", "duyuru"
 ]
 
 def yukle(dosya, varsayilan):
@@ -55,19 +66,43 @@ def ntfy_gonder(baslik, mesaj):
 def temiz_metin(s):
     if not s:
         return ""
-    s = html.unescape(s)              # &lt;a href...&gt; -> <a href...>
-    s = re.sub(r"<[^>]+>", " ", s)    # HTML etiketlerini sil
+    s = html.unescape(s)
+    s = re.sub(r"<[^>]+>", " ", s)
     s = re.sub(r"\s+", " ", s).strip()
     return s
 
-def temiz_baslik(b):
-    b = temiz_metin(b)
-    for ayrac in [" - ", " – ", " — "]:
-        if ayrac in b:
-            parca = b.rsplit(ayrac, 1)
-            if len(parca[1]) <= 25:
-                b = parca[0]
-    return b.lstrip("#").strip()
+def resmi_linki_mi(link):
+    if not link:
+        return False
+    l = link.lower()
+    # Haber ve gazete linklerini kesin reddet
+    if any(x in l for x in ["news.google", "gazete", "haber", "millet", "kalem", "sözcü", "hürriyet", "mynet"]):
+        return False
+    # .gov.tr veya resmi kurum alan adi olmali
+    return (".gov.tr" in l) or (".edu.tr" in l) or ("kariyerkapisi" in l) or ("iskur" in l)
+
+def icerik_al(url):
+    # 1) Dogrudan dene
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=15)
+        if r.status_code == 200 and len(r.text) > 300:
+            return r.text, 200
+    except Exception:
+        pass
+    # 2) Ucretsiz CORS/vekil kopruleri dene
+    koprular = [
+        "https://api.allorigins.win/raw?url=" + quote(url, safe=""),
+        "https://corsproxy.io/?" + quote(url, safe=""),
+        "https://r.jina.ai/" + url,
+    ]
+    for k in koprular:
+        try:
+            r2 = requests.get(k, headers=HEADERS, timeout=25)
+            if r2.status_code == 200 and len(r2.text) > 300:
+                return r2.text, 200
+        except Exception:
+            continue
+    return "", 403
 
 def birim_bul(metin):
     m = metin.lower()
@@ -85,71 +120,81 @@ def birim_bul(metin):
         return "KİT ve Bağlı Ortaklıklar"
     return "Bakanlık ve Kamu Kurumları"
 
-def uygun_mu(metin):
-    m = metin.lower()
+def uygun_mu(baslik, link):
+    m = (baslik or "").lower()
     if any(y in m for y in YASAKLI):
         return False
     if not any(k in m for k in ILAN_KELIMELERI):
         return False
-    eylem = any(e in m for e in ["alım", "alacak", "alınacak", "başvuru", "kontenjan", "ilanı", "atama", "yerleştirme"])
-    if not eylem:
+    if not resmi_linki_mi(link):
         return False
-    return any(p in m for p in ["elektrik", "tekniker", "teknisyen", "memur", "personel", "kamu", "belediye", "üniversite", "bakanlığı", "işkur", "kpss", "işçi", "mühendis"])
+    return True
 
 def main():
-    gorulen = set(yukle(GORULEN_DOSYA, []))
     mevcut = yukle(ILANLAR_DOSYA, [])
-    ilanlar = []
-    for i in mevcut:
-        b = temiz_baslik(i.get("baslik", ""))
-        o = temiz_metin(i.get("ozet", ""))
-        if uygun_mu(b + " " + o):
-            i["baslik"] = b
-            i["ozet"] = o[:250]
-            ilanlar.append(i)
+    # Eski haber kayitlarini tamamen temizle
+    ilanlar = [i for i in mevcut if resmi_linki_mi(i.get("link", "")) and uygun_mu(i.get("baslik", ""), i.get("link", ""))]
+    gorulen = set(i["id"] for i in ilanlar)
 
     durumlar = []
     yeni = 0
 
-    for ad, url in KAYNAKLAR:
+    for ad, url, alan_adi in KAYNAKLAR:
         try:
-            r = requests.get(url, headers=HEADERS, timeout=15)
-            if r.status_code != 200:
-                durumlar.append({"ad": ad, "durum": "hata", "kod": r.status_code, "sonTarama": datetime.now().isoformat()})
+            icerik, kod = icerik_al(url)
+            if kod != 200 or not icerik:
+                durumlar.append({"ad": ad, "durum": "hata", "kod": kod, "sonTarama": datetime.now().isoformat()})
                 continue
-            feed = feedparser.parse(r.content)
+
+            soup = BeautifulSoup(icerik, "html.parser")
             durumlar.append({"ad": ad, "durum": "ok", "kod": 200, "sonTarama": datetime.now().isoformat()})
-            for g in feed.entries[:25]:
-                baslik = temiz_baslik(g.get("title", ""))
-                link = g.get("link", "")
-                ozet = temiz_metin(g.get("summary", ""))
-                birlesik = baslik + " " + ozet
-                if not uygun_mu(birlesik):
+            bulunan = 0
+
+            for a in soup.find_all("a", href=True):
+                baslik = temiz_metin(a.get_text(" "))
+                href = a["href"].strip()
+                if len(baslik) < 20:
                     continue
-                ilan_id = hashlib.md5((baslik + link).encode("utf-8")).hexdigest()
+                if href.startswith("/"):
+                    href = url.rstrip("/") + href
+                elif not href.startswith("http"):
+                    continue
+                if not resmi_linki_mi(href):
+                    continue
+                if not uygun_mu(baslik, href):
+                    continue
+
+                ilan_id = hashlib.md5((baslik + href).encode("utf-8")).hexdigest()
                 if ilan_id in gorulen:
                     continue
                 gorulen.add(ilan_id)
                 yeni += 1
+                bulunan += 1
+
                 ilan = {
                     "id": ilan_id,
-                    "baslik": baslik,
+                    "baslik": baslik[:160],
                     "kurum": ad,
-                    "birim": birim_bul(birlesik),
-                    "kaynak": ad,
-                    "link": link,
-                    "ozet": ozet[:250],
+                    "birim": birim_bul(baslik),
+                    "kaynak": alan_adi,
+                    "link": href,
+                    "basvuruUrl": href,
+                    "pdfUrl": href if href.lower().endswith(".pdf") else "",
+                    "ozet": f"{ad} resmi ilan sayfası. Şartlar ve PDF için ilan linkini açın.",
                     "tarih": datetime.now().isoformat()
                 }
                 ilanlar.insert(0, ilan)
-                ntfy_gonder(f"Yeni Ilan: {ad}", f"{baslik}\n{link}")
+                ntfy_gonder(f"Resmi Ilan: {ad}", f"{baslik[:120]}\n{href}")
+
+            print(f"{ad}: {bulunan} uygun resmi ilan")
+
         except Exception as e:
             durumlar.append({"ad": ad, "durum": "hata", "kod": str(e), "sonTarama": datetime.now().isoformat()})
 
     kaydet(GORULEN_DOSYA, list(gorulen))
     kaydet(ILANLAR_DOSYA, ilanlar[:120])
     kaydet(DURUM_DOSYA, durumlar)
-    ntfy_gonder("KamuEsle Robot", f"Tarama tamamlandi. Yeni uygun ilan: {yeni}. Sistem aktif.")
+    ntfy_gonder("KamuEsle Robot", f"Resmi ilan taramasi bitti. Yeni uygun ilan: {yeni}.")
 
 if __name__ == "__main__":
     main()
