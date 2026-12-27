@@ -3,60 +3,60 @@
     "ad": "ilan.gov.tr",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:19:52.086092"
+    "sonTarama": "2026-12-27T16:29:06.252203"
   },
   {
     "ad": "Resmi Gazete (Bugun)",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:19:53.322081"
+    "sonTarama": "2026-12-27T16:29:07.581397"
   },
   {
     "ad": "Resmi Gazete (Dun)",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:19:54.708318"
+    "sonTarama": "2026-12-27T16:29:08.997912"
   },
   {
     "ad": "ISKUR Duyurular",
     "durum": "hata",
     "kod": 403,
-    "sonTarama": "2026-12-27T16:19:55.937389"
+    "sonTarama": "2026-12-27T16:29:10.517583"
   },
   {
     "ad": "MSB Personel Temin",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:19:57.863666"
+    "sonTarama": "2026-12-27T16:29:12.354570"
   },
   {
     "ad": "Sahil Guvenlik",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:19:58.964334"
+    "sonTarama": "2026-12-27T16:29:13.323871"
   },
   {
     "ad": "Kariyer Kapisi",
     "durum": "hata",
     "kod": 403,
-    "sonTarama": "2026-12-27T16:19:59.840862"
+    "sonTarama": "2026-12-27T16:29:14.291639"
   },
   {
     "ad": "Kamu Ilanlari SBB",
     "durum": "hata",
     "kod": 403,
-    "sonTarama": "2026-12-27T16:20:01.228518"
+    "sonTarama": "2026-12-27T16:29:15.544327"
   },
   {
     "ad": "CSB Yerel Yonetimler",
     "durum": "hata",
     "kod": 403,
-    "sonTarama": "2026-12-27T16:20:17.030811"
+    "sonTarama": "2026-12-27T16:29:31.344646"
   },
   {
     "ad": "Jandarma Personel Temin",
     "durum": "hata",
     "kod": 403,
-    "sonTarama": "2026-12-27T16:20:33.146896"
+    "sonTarama": "2026-12-27T16:29:47.318401"
   }
 ]
