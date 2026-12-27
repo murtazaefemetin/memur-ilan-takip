@@ -3,60 +3,60 @@
     "ad": "ilan.gov.tr",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:03:02.073626"
+    "sonTarama": "2026-12-27T16:13:17.762209"
   },
   {
     "ad": "Resmi Gazete (Bugun)",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:03:03.233626"
+    "sonTarama": "2026-12-27T16:13:19.099972"
   },
   {
     "ad": "Resmi Gazete (Dun)",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:03:04.443896"
+    "sonTarama": "2026-12-27T16:13:20.234984"
   },
   {
     "ad": "Kariyer Kapisi",
     "durum": "hata",
     "kod": 403,
-    "sonTarama": "2026-12-27T16:03:25.717408"
+    "sonTarama": "2026-12-27T16:13:41.358047"
   },
   {
     "ad": "Kamu Ilanlari SBB",
     "durum": "hata",
     "kod": 403,
-    "sonTarama": "2026-12-27T16:03:45.050676"
+    "sonTarama": "2026-12-27T16:14:03.182980"
   },
   {
     "ad": "ISKUR",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:03:46.893723"
+    "sonTarama": "2026-12-27T16:14:04.505302"
   },
   {
     "ad": "CSB Yerel Yonetimler",
     "durum": "hata",
     "kod": 403,
-    "sonTarama": "2026-12-27T16:04:20.570271"
+    "sonTarama": "2026-12-27T16:14:47.519172"
   },
   {
     "ad": "MSB Personel Temin",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:04:21.449131"
+    "sonTarama": "2026-12-27T16:14:48.434259"
   },
   {
     "ad": "Jandarma Personel Temin",
     "durum": "hata",
     "kod": 403,
-    "sonTarama": "2026-12-27T16:05:09.473358"
+    "sonTarama": "2026-12-27T16:15:38.153760"
   },
   {
     "ad": "Sahil Guvenlik",
     "durum": "ok",
     "kod": 200,
-    "sonTarama": "2026-12-27T16:05:10.569027"
+    "sonTarama": "2026-12-27T16:15:39.769306"
   }
 ]
